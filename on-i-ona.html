@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Трудный выбор: Он и Она</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Roboto,Arial,sans-serif}
+body{background:#12121c;color:#eee;min-height:100vh;padding:16px;max-width:560px;margin:0 auto}
+h1{font-size:1.5em;text-align:center;margin:10px 0 4px;color:#ff5c8a}
+h2{font-size:1.1em;margin:14px 0 8px}
+.sub{text-align:center;color:#999;font-size:.9em;margin-bottom:16px}
+input,select,button{font-size:1em;padding:12px;border-radius:12px;border:none;width:100%;margin:6px 0}
+input,select{background:#22223a;color:#eee}
+button{background:#ff5c8a;color:#fff;font-weight:bold;cursor:pointer;transition:.15s}
+button:hover{filter:brightness(1.1)}
+button.gray{background:#33335a}
+button.small{padding:8px;font-size:.9em}
+.btnrow{display:flex;gap:8px}.btnrow>*{flex:1}
+.card{background:#1d1d30;border-radius:16px;padding:16px;margin:12px 0}
+.card h3{font-size:.95em;margin-bottom:10px}
+.tag{display:inline-block;padding:2px 10px;border-radius:10px;font-size:.75em;margin-bottom:8px;font-weight:bold}
+.tag.m{background:#2f6fed}.tag.f{background:#ff5c8a}
+.tag.you{background:#2ecc71;color:#123}
+.opt{display:block;width:100%;padding:14px;margin:8px 0;border-radius:12px;border:2px solid #33335a;background:#22223a;color:#eee;font-size:1em;cursor:pointer;text-align:left}
+.opt.sel{border-color:#ff5c8a;background:#3a1f33}
+.opt.ok{border-color:#2ecc71;background:#1e3a2a}
+.opt.no{border-color:#e74c3c;background:#3a1e1e}
+.opt:disabled{opacity:.7;cursor:default}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:.85em;color:#aaa;margin-bottom:8px}
+.score{font-size:1.1em;color:#ff5c8a;font-weight:bold}
+#hud{position:sticky;top:0;background:#12121c;padding:8px 0;z-index:5}
+.pdtext{font-size:1.15em;line-height:1.5}
+.hidden{display:none}
+.endbig{font-size:1.3em;text-align:center;margin:20px 0}
+</style>
+</head>
+<body>
+
+<div id="setup">
+  <h1>Трудный выбор 💘</h1>
+  <p class="sub">Он и Она — игра на двоих с двух устройств</p>
+  <div class="card">
+    <h3>Код комнаты (любое слово или число, одинаковое у обоих)</h3>
+    <input id="code" placeholder="например: звезда2026" autocomplete="off">
+    <h3 style="margin-top:14px">Кто ты на этом устройстве?</h3>
+    <div class="btnrow">
+      <button class="gray" onclick="setRole('m')">Я парень 🧢</button>
+      <button class="gray" onclick="setRole('f')">Я девушка 💄</button>
+    </div>
+    <h3 style="margin-top:14px">Режим</h3>
+    <select id="mode">
+      <option value="vybor">Трудный выбор (свой вопрос каждому)</option>
+      <option value="quiz">Он и Она: викторина</option>
+      <option value="pd">Правда или действие</option>
+    </select>
+    <button onclick="startGame()">Начать игру</button>
+  </div>
+  <div class="card" style="font-size:.85em;color:#999">
+    Оба введите одинаковый код, одинаковый режим и свои роли — вопросы пойдут синхронно. Отвечайте вслух и сравнивайте!
+  </div>
+</div>
+
+<div id="game" class="hidden">
+  <div id="hud">
+    <div class="top">
+      <span id="roundlbl"></span>
+      <span>Мой счёт: <span class="score" id="myscore">0</span></span>
+    </div>
+    <div class="btnrow">
+      <button class="small gray" onclick="quit()">В меню</button>
+      <button class="small gray" onclick="restart()">Сброс раундов</button>
+    </div>
+  </div>
+  <div id="content"></div>
+</div>
+
+<script>
+const DATA = {"cm": [{"q": "Жить всю жизнь без футбола или без видеоигр?", "a": "Без футбола", "b": "Без видеоигр"}, {"q": "Быть самым сильным в зале или самым умным в офисе?", "a": "Сильный в зале", "b": "Умный в офисе"}, {"q": "Месяц без машины или месяц без телефона?", "a": "Без машины", "b": "Без телефона"}, {"q": "Всегда опаздывать или всегда ждать опаздывающих?", "a": "Опаздывать", "b": "Ждать других"}, {"q": "Борода до конца жизни или лысина до конца жизни?", "a": "Борода", "b": "Лысина"}, {"q": "Съесть шаурму у вокзала или суши из заправки?", "a": "Шаурма", "b": "Суши"}, {"q": "Мама читает твою переписку с девушкой или девушка — твою переписку с друзьями?", "a": "Мама читает", "b": "Девушка читает"}, {"q": "Выиграть миллион и молчать или потерять миллион и всем рассказать?", "a": "Выиграть и молчать", "b": "Потерять и рассказать"}, {"q": "Друг говорит жёсткую правду или приятную ложь?", "a": "Жёсткая правда", "b": "Приятная ложь"}, {"q": "Оторваться на гоночном треке или в грязи на внедорожнике?", "a": "Трек", "b": "Грязь"}, {"q": "Зимой без отопления или летом без кондиционера?", "a": "Зимой без отопления", "b": "Летом без кондиционера"}, {"q": "Пароль от всех соцсетей попадёт к маме или к девушке?", "a": "К маме", "b": "К девушке"}, {"q": "Никогда не смотреть спорт или никогда не есть мясо?", "a": "Без спорта", "b": "Без мяса"}, {"q": "Провалиться на важном экзамене или опоздать на самолёт в отпуск?", "a": "Экзамен", "b": "Самолёт"}], "cf": [{"q": "Год без косметики или год без нового телефона?", "a": "Без косметики", "b": "Без телефона"}, {"q": "Каблуки всегда или кроссовки всегда?", "a": "Каблуки", "b": "Кроссовки"}, {"q": "Прочитать переписку парня или показать свою ему?", "a": "Читать его переписку", "b": "Показывать свою"}, {"q": "Выиграть спор с парнем или сделать вид, что он прав?", "a": "Выиграть спор", "b": "Пусть думает, что прав"}, {"q": "Идеальный маникюр навсегда или идеальная укладка навсегда?", "a": "Маникюр", "b": "Укладка"}, {"q": "Отказаться от шоколада или от кофе?", "a": "Без шоколада", "b": "Без кофе"}, {"q": "Мама видит все твои покупки или парень видит все чеки?", "a": "Мама видит", "b": "Парень видит"}, {"q": "Стать знаменитым блогером без личной жизни или остаться никому не известной?", "a": "Быть известной", "b": "Остаться неизвестной"}, {"q": "Парень дарит дорогой, но безвкусный подарок или дешёвый, но идеальный?", "a": "Дорогой безвкусный", "b": "Дешёвый идеальный"}, {"q": "Спать по 5 часов, но всё успевать, или по 9, но ничего?", "a": "5 часов и всё успевать", "b": "9 часов и ничего"}, {"q": "Вечно лето или вечно зима?", "a": "Лето", "b": "Зима"}, {"q": "Рассказать лучшей подруге секрет парня или парню секрет подруги?", "a": "Секрет парня", "b": "Секрет подруги"}, {"q": "Месяц без зеркала или неделю без телефона?", "a": "Без зеркала", "b": "Без телефона"}, {"q": "Огромная квартира в одиночестве или маленькая с любимым?", "a": "Огромная одна", "b": "Маленькая вдвоём"}], "qm": [{"q": "Сколько игроков одной футбольной команды находится на поле?", "o": ["11", "10", "12", "9"], "c": 0}, {"q": "Каким газом наполняют воздушные шары, чтобы они летели вверх?", "o": ["Гелий", "Кислород", "Азот", "Метан"], "c": 0}, {"q": "Как расшифровывается HD в HD-видео?", "o": ["High Definition", "Home Digital", "Hyper Display", "High Data"], "c": 0}, {"q": "Какая страна стала чемпионом мира по футболу в 2018 году?", "o": ["Франция", "Хорватия", "Бразилия", "Германия"], "c": 0}, {"q": "Сколько цилиндров у двигателя V8?", "o": ["8", "6", "10", "12"], "c": 0}, {"q": "Какая планета самая большая в Солнечной системе?", "o": ["Юпитер", "Сатурн", "Нептун", "Земля"], "c": 0}, {"q": "Что измеряется в паскалях?", "o": ["Давление", "Сила тока", "Мощность", "Частота"], "c": 0}, {"q": "Как называется прибор для измерения давления в шинах?", "o": ["Манометр", "Барометр", "Тахометр", "Спидометр"], "c": 0}, {"q": "Какая столица Австралии?", "o": ["Канберра", "Сидней", "Мельбурн", "Перт"], "c": 0}, {"q": "Что тяжелее: килограмм пуха или килограмм железа?", "o": ["Одинаково", "Железо", "Пух", "Зависит от объёма"], "c": 0}], "qf": [{"q": "Что такое омбре в окрашивании волос?", "o": ["Растяжка цвета от тёмного к светлому", "Вид стрижки", "Накладные пряди", "Химическая завивка"], "c": 0}, {"q": "Какой макияж называют смоки айс?", "o": ["Растушёванные тёмные тени", "Стрелки", "Красные губы", "Обнажённый (нюд) макияж"], "c": 0}, {"q": "Из какого сыра традиционно готовят тирамису?", "o": ["Маскарпоне", "Рикотта", "Пармезан", "Моцарелла"], "c": 0}, {"q": "Что такое «база» в гардеробе?", "o": ["Базовые вещи, сочетающиеся со всем", "Спортивная одежда", "Вечерние наряды", "Одежда одного цвета"], "c": 0}, {"q": "Сколько минут варят яйца всмятку?", "o": ["3–4 минуты", "1 минута", "7–8 минут", "10–12 минут"], "c": 0}, {"q": "Что делает пилинг?", "o": ["Отшелушивает верхний слой кожи", "Красит волосы", "Убирает макияж", "Сушит кожу"], "c": 0}, {"q": "Кому приписывают популяризацию «маленького чёрного платья»?", "o": ["Коко Шанель", "Вивьен Вествуд", "Донателле Версаче", "Кристиану Диору"], "c": 0}, {"q": "Что такое кашемир?", "o": ["Пух кашмирских коз", "Вид хлопка", "Синтетическая ткань", "Шёлк"], "c": 0}, {"q": "Какой сыр в классической закуске «капрезе»?", "o": ["Моцарелла", "Фета", "Бри", "Горгонзола"], "c": 0}, {"q": "Для чего нужен тональный крем?", "o": ["Выравнивать тон кожи", "Снимать макияж", "Защищать от солнца", "Убирать морщины навсегда"], "c": 0}], "pdm": ["Спой строчку из любой песни про любовь голосом робота.", "Скажи подруге три комплимента, не повторяя слова.", "Изобрази, как ты делаешь вид, что слушаешь очень длинную историю.", "Танцуй 10 секунд без музыки.", "Расскажи самый неловкий момент из школы.", "Сделай самое драматичное селфи за 10 секунд.", "Пройдись походкой модели по «подиуму» комнаты.", "Съешь дольку лимона и не поморщись (если лимон есть).", "Изобрази голосом известного мультгероя одну фразу.", "Расскажи о своей самой странной покупке."], "pdf": ["Спой колыбельную самым низким голосом, на какой способна.", "Скажи парню комплимент с абсолютно серьёзным лицом.", "Изобрази за 10 секунд выбор одежды, когда выходить уже надо.", "Расскажи о первой влюблённости за 15 секунд.", "Сделай селфи в стиле «утро понедельника».", "Изобрази, как парень объясняет тебе правила футбола.", "Спонтанно затанцуй вальс в одиночку.", "Прочитай вслух с выражением любой мем из последних чатов.", "Похвали свою готовку, даже если готовки не было.", "Изобрази вежливый смех над несмешной шуткой начальника."]};
+const ROUNDS = 10;
+let S = null;
+
+function hash(str){let h=2166136261;for(const c of str){h^=c.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function setRole(r){window._tmprole=r;document.querySelectorAll('#setup .btnrow .gray').forEach(b=>b.style.outline='');event.target.style.outline='3px solid #2ecc71';window._role=r}
+document.getElementById('code').addEventListener('input',e=>{e.target.value=e.target.value.trim()});
+
+function startGame(){
+  const code=document.getElementById('code').value.trim();
+  if(!code){alert('Введите код комнаты!');return}
+  if(!window._role){alert('Выберите, кто вы: парень или девушка!');return}
+  const mode=document.getElementById('mode').value;
+  const rand=rng(hash(code+':'+mode));
+  S={code,mode,role:window._role,round:0,score:0,
+     cm:shuffle(DATA.cm,rand),cf:shuffle(DATA.cf,rand),
+     qm:shuffle(DATA.qm,rand),qf:shuffle(DATA.qf,rand),
+     pdm:shuffle(DATA.pdm,rand),pdf:shuffle(DATA.pdf,rand),
+     picked:{},done:false};
+  document.getElementById('setup').classList.add('hidden');
+  document.getElementById('game').classList.remove('hidden');
+  render();
+}
+function quit(){saveState();S=null;document.getElementById('game').classList.add('hidden');document.getElementById('setup').classList.remove('hidden')}
+function restart(){S.round=0;S.score=0;S.picked={};S.done=false;saveState();render()}
+
+function saveState(){if(!S)return;try{localStorage.setItem('tv_save_'+S.code,JSON.stringify({mode:S.mode,role:S.role,round:S.round,score:S.score,picked:S.picked}))}catch(e){}}
+function loadState(code){
+  try{const d=JSON.parse(localStorage.getItem('tv_save_'+code));if(!d)return null;
+    const rand=rng(hash(code+':'+d.mode));
+    const s={code:code,mode:d.mode,role:d.role,round:d.round,score:d.score,picked:d.picked||{},
+      cm:shuffle(DATA.cm,rand),cf:shuffle(DATA.cf,rand),qm:shuffle(DATA.qm,rand),qf:shuffle(DATA.qf,rand),pdm:shuffle(DATA.pdm,rand),pdf:shuffle(DATA.pdf,rand),done:false};
+    return s}catch(e){return null}
+}
+
+function esc(t){const d=document.createElement('div');d.textContent=t;return d.innerHTML}
+
+function render(){
+  if(!S)return;
+  document.getElementById('myscore').textContent=S.score;
+  if(S.round>=ROUNDS){showEnd();return}
+  document.getElementById('roundlbl').textContent='Раунд '+(S.round+1)+' из '+ROUNDS;
+  if(S.mode==='vybor')renderVybor();
+  else if(S.mode==='quiz')renderQuiz();
+  else renderPD();
+  saveState();
+}
+
+/* --- Трудный выбор --- */
+function renderVybor(){
+  const i=S.round, mq=S.cm[i%DATA.cm.length], fq=S.cf[i%DATA.cf.length];
+  let h='';
+  h+=vyborCard('m',mq);
+  h+=vyborCard('f',fq);
+  h+='<div class="card"><h3>Сравнили ответы?</h3><div class="btnrow">'+
+     '<button onclick="vyborMatch()">Совпало — +1 обоим 🎉</button>'+
+     '<button class="gray" onclick="next()">Не совпало / дальше</button></div>'+
+     '<p style="font-size:.8em;color:#999;margin-top:8px">Нажимает каждый на своём устройстве — очко идёт в личный счёт.</p></div>';
+  document.getElementById('content').innerHTML=h;
+}
+function vyborCard(who,q){
+  const you=S.role===who;
+  const tag=you?'<span class="tag you">ТЕБЕ</span> <span class="tag '+(who==='m'?'m':'f')+'">'+(who==='m'?'Парню':'Девушке')+'</span>'
+              :'<span class="tag '+(who==='m'?'m':'f')+'">'+(who==='m'?'Парню':'Девушке')+'</span>';
+  const pk=S.picked[who+'_'+S.round];
+  let opts='';
+  ['a','b'].forEach((k,idx)=>{
+    opts+='<button class="opt'+(pk===k?' sel':'')+'" '+(you?'':'disabled')+' onclick="pickVybor(\''+who+'\','+idx+',this)">'+(idx===0?'🅰 ':'🅱 ')+esc(q[k])+'</button>';
+  });
+  return '<div class="card">'+tag+'<h3>'+esc(q.q)+'</h3>'+opts+(you?'':'<p style="font-size:.8em;color:#999">Варианты видит и тот, кто отвечает — на его устройстве.</p>')+'</div>';
+}
+function pickVybor(who,idx){
+  S.picked[who+'_'+S.round]=idx===0?'a':'b';
+  saveState();render();
+}
+function vyborMatch(){S.score++;saveState();next()}
+function next(){S.round++;saveState();render()}
+
+/* --- Викторина --- */
+function renderQuiz(){
+  const i=S.round, mq=S.qm[i%DATA.qm.length], fq=S.qf[i%DATA.qf.length];
+  const mine=S.role==='m'?mq:fq;
+  const other=S.role==='m'?fq:mq;
+  const mpk=S.picked['me_'+S.round];
+  let h='';
+  if(mpk!==undefined){
+    h+='<div class="card"><span class="tag you">ТЕБЕ</span><h3>'+esc(mine.q)+'</h3>'+optsHtml(mine,mpk,true)+
+       '<p class="endbig">'+(Number(mpk)===mine.c?'✅ Верно! +1':'❌ Мимо! Правильно: '+esc(mine.o[mine.c]))+'</p></div>';
+    h+=revealCard(S.role==='m'?'Девушке':'Парню',other);
+  }else{
+    h+='<div class="card"><span class="tag you">ТЕБЕ</span><h3>'+esc(mine.q)+'</h3>'+optsHtml(mine,null,false)+'</div>';
+    h+='<div class="card"><span class="tag '+(S.role==='m'?'f':'m')+'">'+(S.role==='m'?'Девушке':'Парню')+'</span><h3>'+esc(other.q)+'</h3><p style="font-size:.8em;color:#999">Ответ появится после твоего ответа.</p></div>';
+  }
+  h+='<div class="btnrow"><button class="gray" onclick="next()">Дальше</button></div>';
+  document.getElementById('content').innerHTML=h;
+}
+function optsHtml(q,pk,reveal){
+  let h='';
+  q.o.forEach((t,idx)=>{
+    let cls='opt';
+    if(pk!==null&&String(idx)===String(pk))cls+= Number(pk)===q.c?' ok':' no';
+    if(reveal&&idx===q.c&&String(pk)!==String(q.c))cls+=' ok';
+    h+='<button class="'+cls+'" '+(pk===null?'onclick="pickQuiz('+idx+',this)"':'disabled')+'>'+esc(t)+'</button>';
+  });
+  return h;
+}
+function pickQuiz(idx){S.picked['me_'+S.round]=String(idx);S.score+=idx===currentMine().c?1:0;saveState();render()}
+function currentMine(){const i=S.round;return S.role==='m'?S.qm[i%DATA.qm.length]:S.qf[i%DATA.qf.length]}
+function revealCard(who,q){
+  let h='<div class="card"><span class="tag '+(who==='Девушке'?'f':'m')+'">'+who+'</span><h3>'+esc(q.q)+'</h3>';
+  q.o.forEach(t=>{h+='<button class="opt'+(t===q.o[q.c]?' ok':'')+'" disabled>'+esc(t)+'</button>'});
+  h+='<p style="font-size:.8em;color:#999">Правильный ответ подсвечен — сверьтесь вслух.</p></div>';
+  return h;
+}
+
+/* --- Правда или действие --- */
+function renderPD(){
+  const i=S.round, turn = i%2===0?'m':'f';
+  const task=(turn==='m'?S.pdm:S.pdf)[i%10];
+  const you=S.role===turn;
+  const pk=S.picked['pd_'+S.round];
+  let h='<div class="card"><span class="tag '+(turn==='m'?'m':'f')+'">'+(turn==='m'?'Ход парня':'Ход девушки')+'</span>'+
+        (you?' <span class="tag you">ТЕБЕ</span>':'')+
+        '<h3>'+esc(task)+'</h3>';
+  if(!you)h+='<p style="font-size:.8em;color:#999">Задание для партнёра — он видит его на своём устройстве.</p>';
+  else if(pk===undefined)h+='<div class="btnrow"><button onclick="pdDone()">Выполнил(а) — +1</button><button class="gray" onclick="pdRefuse()">Отказ (без очка)</button></div>';
+  else h+='<p class="endbig">'+(pk==='ok'?'✅ Выполнено! +1':'🙈 Отказ — очко мимо')+'</p>';
+  h+='</div><div class="btnrow"><button class="gray" onclick="next()">Дальше</button></div>';
+  document.getElementById('content').innerHTML=h;
+}
+function pdDone(){S.picked['pd_'+S.round]='ok';S.score++;saveState();render()}
+function pdRefuse(){S.picked['pd_'+S.round]='no';saveState();render()}
+
+/* --- Финал --- */
+function showEnd(){
+  saveState();
+  document.getElementById('roundlbl').textContent='Игра окончена';
+  document.getElementById('content').innerHTML=
+    '<div class="card endbig">🏁 Финиш!</div>'+
+    '<div class="card endbig">Твой счёт: '+S.score+' из '+ROUNDS+'</div>'+
+    '<p class="sub">Сравните счёт друг с другом — совпадения в «Трудном выборе» и честные ответы решают всё 🙂</p>'+
+    '<button onclick="restart()">Играть ещё раз (новые раунды)</button>'+
+    '<button class="gray" onclick="quit()">В меню</button>';
+}
+
+/* Автовосстановление прогресса */
+(function(){
+  const codes=Object.keys(localStorage).filter(k=>k.startsWith('tv_save_'));
+  if(codes.length===1){
+    const code=codes[0].slice(8);
+    const s=loadState(code);
+    if(s&&s.round>0&&s.round<ROUNDS){
+      if(confirm('Продолжить игру в комнате «'+code+'» (раунд '+(s.round+1)+')?')){S=s;document.getElementById('setup').classList.add('hidden');document.getElementById('game').classList.remove('hidden');render()}
+    }
+  }
+})();
+</script>
+</body>
+</html>
